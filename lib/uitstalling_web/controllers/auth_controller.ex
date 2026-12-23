@@ -17,6 +17,16 @@ defmodule UitstallingWeb.AuthController do
   @register_user_key "webauthn_register_user_id"
   @return_to_key "user_return_to"
 
+  # The passkey ceremonies are how an anonymous browser becomes a session, so
+  # they must reach the database. They're CSRF-protected POSTs — a crawler's
+  # GETs never get here.
+  plug :allow_database when action in [:register_begin, :register_complete, :login_complete]
+
+  defp allow_database(conn, _opts) do
+    Uitstalling.Repo.Gate.unrestrict()
+    conn
+  end
+
   # ----- Pages ------------------------------------------------------------
 
   def login_page(conn, params) do

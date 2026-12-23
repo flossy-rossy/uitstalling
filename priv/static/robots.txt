@@ -3,3 +3,14 @@
 # To ban all spiders from the entire site uncomment the next two lines:
 # User-agent: *
 # Disallow: /
+
+# Nothing here is worth crawling: private areas, auth, asset redirects and
+# on-demand PDF renders.
+User-agent: *
+Disallow: /auth/
+Disallow: /write
+Disallow: /new
+Disallow: /a/
+Disallow: /pdf/
+Disallow: /deck/*/pdf
+Disallow: /deck/*/print

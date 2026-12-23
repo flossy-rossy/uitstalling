@@ -17,8 +17,20 @@ defmodule UitstallingWeb.UserAuth do
   def call(conn, _opts), do: fetch_current_user(conn, [])
 
   def fetch_current_user(conn, _opts) do
-    user = Accounts.get_user(get_session(conn, "user_id"))
-    assign(conn, :current_user, user)
+    user_id = get_session(conn, "user_id")
+    # The session cookie is signed, so a user id in it means a real sign-in
+    # happened — the only plain HTTP traffic allowed to wake the database.
+    if user_id, do: Uitstalling.Repo.Gate.unrestrict()
+    assign(conn, :current_user, Accounts.get_user(user_id))
+  end
+
+  @doc """
+  An anonymous plain-HTTP render — what every crawler and scanner sends.
+  Public LiveViews render a placeholder for it and load their data only
+  once the socket connects, so such a request never touches the database.
+  """
+  def cold?(socket) do
+    is_nil(socket.assigns.current_user) and not Phoenix.LiveView.connected?(socket)
   end
 
   def on_mount(:default, _params, session, socket) do

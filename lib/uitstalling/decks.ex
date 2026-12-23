@@ -624,17 +624,6 @@ defmodule Uitstalling.Decks do
     |> Enum.map(&request_map/1)
   end
 
-  @doc "Deck ids with unfinished (pending or in-flight) requests — kicked on boot."
-  def unfinished_deck_ids do
-    Repo.all(
-      from(r in Request,
-        where: r.status in ["pending", "processing"],
-        distinct: true,
-        select: r.deck_id
-      )
-    )
-  end
-
   @doc "Requests not yet finished (pending or in flight) — what the UI shows as generating."
   def open_requests do
     Repo.all(

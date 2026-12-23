@@ -10,7 +10,7 @@ defmodule Uitstalling.Application do
     children =
       [
         UitstallingWeb.Telemetry,
-        Uitstalling.Repo,
+        repo_child(),
         {DNSCluster, query: Application.get_env(:uitstalling, :dns_cluster_query) || :ignore},
         {Phoenix.PubSub, name: Uitstalling.PubSub},
         # Per-deck request workers, started on demand via DeckWorker.kick/1
@@ -24,11 +24,14 @@ defmodule Uitstalling.Application do
         Uitstalling.Decks.PdfStore
       ] ++
         chromic_child() ++
-        boot_drain_child() ++
         [
           # Start to serve requests, typically the last entry
           UitstallingWeb.Endpoint
         ]
+
+    # Ready-asset lookups, cached so serving an image needs no database
+    # (Uitstalling.Assets.get/1).
+    :ets.new(Uitstalling.Assets, [:named_table, :public, read_concurrency: true])
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
@@ -36,16 +39,13 @@ defmodule Uitstalling.Application do
     Supervisor.start_link(children, opts)
   end
 
-  # Off in tests: workers drain the queue eagerly, which would race tests
-  # that assert on the pending "generating…" state. Worker tests start
-  # workers manually. In dev/prod this one-shot task resumes any decks with
-  # requests left unfinished by the previous run.
-  defp boot_drain_child do
-    if Application.get_env(:uitstalling, :start_pipeline, true) do
-      [{Task, &Uitstalling.Decks.DeckWorker.kick_unfinished/0}]
-    else
-      []
-    end
+  # Prod runs the Repo on demand (Repo.Gate) so an idle app holds no database
+  # connections and the database can suspend. Nothing in this tree may query
+  # at boot or on a timer — that would wake it with nobody there.
+  defp repo_child do
+    if Application.get_env(:uitstalling, :repo_on_demand, false),
+      do: Uitstalling.Repo.Gate,
+      else: Uitstalling.Repo
   end
 
   # Headless Chrome for PDF export. Configured in runtime.exs for dev/prod;

@@ -54,9 +54,15 @@ defmodule UitstallingWeb.DeckLive do
     "caption" => "A caption…"
   }
 
+  def mount(params, _session, socket) do
+    if UitstallingWeb.UserAuth.cold?(socket),
+      do: {:ok, assign(socket, :cold, true)},
+      else: mount_params(params, socket)
+  end
+
   # Public slugged URL: /:user_slug/:deck_slug (deck_slug may be a raw id —
   # pre-slug links stay alive forever).
-  def mount(%{"user_slug" => user_slug, "deck_slug" => deck_slug}, _session, socket) do
+  defp mount_params(%{"user_slug" => user_slug, "deck_slug" => deck_slug}, socket) do
     with %{} = owner <- Accounts.get_user_by_slug(user_slug),
          deck_id when is_binary(deck_id) <- Decks.deck_id_for(owner.id, deck_slug) do
       mount_deck(deck_id, socket, "/#{user_slug}/#{deck_slug}")
@@ -66,7 +72,7 @@ defmodule UitstallingWeb.DeckLive do
   end
 
   # Legacy id URL — every link shared before slugs existed.
-  def mount(%{"id" => deck_id}, _session, socket) do
+  defp mount_params(%{"id" => deck_id}, socket) do
     mount_deck(deck_id, socket, "/deck/#{deck_id}")
   end
 
@@ -81,6 +87,10 @@ defmodule UitstallingWeb.DeckLive do
       # deck may edit.
       user = socket.assigns.current_user
       can_edit = Accounts.can_author?(user) and Decks.owned_by?(deck_id, user.id)
+
+      # Viewers fetch each slide's image as they reach it, possibly long
+      # after the database went back to sleep — look them all up now.
+      Assets.warm(raw)
 
       socket =
         assign(socket,
@@ -135,6 +145,11 @@ defmodule UitstallingWeb.DeckLive do
           socket
         end
 
+      # Requests a restart left queued resume here, not at app boot.
+      if can_edit and connected?(socket) and socket.assigns.pending != [] do
+        Decks.DeckWorker.kick(deck_id)
+      end
+
       {:ok, socket}
     else
       false ->
@@ -147,6 +162,8 @@ defmodule UitstallingWeb.DeckLive do
          |> redirect(to: ~p"/")}
     end
   end
+
+  def render(%{cold: true} = assigns), do: ~H"<Layouts.cold />"
 
   def render(assigns) do
     ~H"""
