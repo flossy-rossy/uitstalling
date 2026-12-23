@@ -1,9 +1,11 @@
+# Keep the builder in sync with .tool-versions.
+#
 # This file is based on these images:
 #
 #   - https://hub.docker.com/r/hexpm/elixir/tags - for the builder image
-#     E.g.: docker.io/hexpm/elixir:1.20.2-erlang-29.0.3-debian-trixie-20260713-slim
-#   - https://hub.docker.com/_/debian/tags?name=trixie-20260713-slim - for the runner image
-#     E.g.: docker.io/debian:trixie-20260713-slim
+#     E.g.: docker.io/hexpm/elixir:1.20.5-erlang-29.2.1-debian-trixie-20261218-slim
+#   - https://hub.docker.com/_/debian/tags?name=trixie-20261218-slim - for the runner image
+#     E.g.: docker.io/debian:trixie-20261218-slim
 #
 # Find builder and runner images on Docker Hub or on Hex's Build Server (Bob).
 # We recommend using Bob's Web UI to find recent tags:
@@ -17,9 +19,9 @@
 #
 # For finding packages in Debian, search on https://packages.debian.org/.
 
-ARG ELIXIR_VERSION=1.20.2
-ARG OTP_VERSION=29.0.3
-ARG DEBIAN_VERSION=trixie-20260713-slim
+ARG ELIXIR_VERSION=1.20.5
+ARG OTP_VERSION=29.2.1
+ARG DEBIAN_VERSION=trixie-20261218-slim
 
 ARG BUILDER_IMAGE="docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
 ARG RUNNER_IMAGE="docker.io/debian:${DEBIAN_VERSION}"
