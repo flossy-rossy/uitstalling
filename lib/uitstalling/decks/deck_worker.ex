@@ -23,6 +23,10 @@ defmodule Uitstalling.Decks.DeckWorker do
   "processing" rows on boot (a crashed run's leftovers) rather than
   replaying them forever.
 
+  Nothing resumes a queue at app boot — that would wake the database with
+  nobody there. Requests a restart left pending are picked up when the
+  deck's author next opens it (DeckLive kicks the worker).
+
   Workers are resident once started (a deck is a handful of KB of state) —
   idle shutdown is a later optimization, not correctness.
   """
@@ -64,11 +68,6 @@ defmodule Uitstalling.Decks.DeckWorker do
     end
 
     :ok
-  end
-
-  @doc "Kick a worker for every deck with unfinished requests (app boot)."
-  def kick_unfinished do
-    Enum.each(Decks.unfinished_deck_ids(), &kick/1)
   end
 
   def start_link(deck_id) do

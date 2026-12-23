@@ -13,6 +13,21 @@ defmodule UitstallingWeb.DeckRemoteLive do
   alias Uitstalling.Decks.Slide
   alias UitstallingWeb.DeckComponents
 
+  # The remote is owner-only, so an anonymous visitor is sent to sign in
+  # before anything is looked up — no database for a URL anyone can guess.
+  def mount(params, _session, %{assigns: %{current_user: nil}} = socket) do
+    base_path =
+      case params do
+        %{"user_slug" => user_slug, "deck_slug" => deck_slug} -> "/#{user_slug}/#{deck_slug}"
+        %{"id" => deck_id} -> "/deck/#{deck_id}"
+      end
+
+    {:ok,
+     socket
+     |> put_flash(:error, "Sign in to use the remote")
+     |> redirect(to: ~p"/auth/login?return_to=#{base_path <> "/remote"}")}
+  end
+
   def mount(%{"user_slug" => user_slug, "deck_slug" => deck_slug}, _session, socket) do
     with %{} = owner <- Accounts.get_user_by_slug(user_slug),
          deck_id when is_binary(deck_id) <- Decks.deck_id_for(owner.id, deck_slug) do
@@ -32,12 +47,6 @@ defmodule UitstallingWeb.DeckRemoteLive do
     cond do
       not Decks.exists?(deck_id) ->
         {:ok, socket |> put_flash(:error, "No such presentation") |> redirect(to: ~p"/")}
-
-      is_nil(user) ->
-        {:ok,
-         socket
-         |> put_flash(:error, "Sign in to use the remote")
-         |> redirect(to: ~p"/auth/login?return_to=#{base_path <> "/remote"}")}
 
       not (Accounts.can_author?(user) and Decks.owned_by?(deck_id, user.id)) ->
         {:ok,

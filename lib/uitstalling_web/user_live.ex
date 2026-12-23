@@ -11,6 +11,12 @@ defmodule UitstallingWeb.UserLive do
   alias Uitstalling.Decks
 
   def mount(%{"user_slug" => user_slug}, _session, socket) do
+    if UitstallingWeb.UserAuth.cold?(socket),
+      do: {:ok, assign(socket, :cold, true)},
+      else: mount_shelf(user_slug, socket)
+  end
+
+  defp mount_shelf(user_slug, socket) do
     case Accounts.get_user_by_slug(user_slug) do
       nil ->
         {:ok, socket |> put_flash(:error, "No such presenter") |> redirect(to: ~p"/")}
@@ -31,6 +37,8 @@ defmodule UitstallingWeb.UserLive do
          )}
     end
   end
+
+  def render(%{cold: true} = assigns), do: ~H"<Layouts.cold />"
 
   def render(assigns) do
     ~H"""

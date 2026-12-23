@@ -12,6 +12,24 @@ defmodule UitstallingWeb.Layouts do
   embed_templates "layouts/*"
 
   @doc """
+  What an anonymous plain-HTTP request gets for a public page: no data, so
+  no database. The LiveView socket replaces it with the real page as soon
+  as it connects (see `UitstallingWeb.UserAuth.cold?/1`).
+  """
+  def cold(assigns) do
+    ~H"""
+    <main class="min-h-dvh bg-zinc-950 flex items-center justify-center">
+      <p class="font-mono text-sm tracking-widest uppercase text-amber-400 animate-pulse">
+        UIT · loading
+      </p>
+      <noscript>
+        <p class="font-mono text-xs text-zinc-500 ml-4">this page needs JavaScript</p>
+      </noscript>
+    </main>
+    """
+  end
+
+  @doc """
   Renders your app layout.
 
   This function is typically invoked from every template,

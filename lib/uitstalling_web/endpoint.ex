@@ -55,5 +55,14 @@ defmodule UitstallingWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
+  plug :restrict_database
   plug UitstallingWeb.Router
+
+  # No HTTP request may wake a sleeping database unless something downstream
+  # vouches for it (a signed-in session, a passkey ceremony) — see
+  # Uitstalling.Repo.Gate. Set on every request: connections are reused.
+  defp restrict_database(conn, _opts) do
+    Uitstalling.Repo.Gate.restrict()
+    conn
+  end
 end

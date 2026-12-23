@@ -20,6 +20,10 @@ config :uitstalling, UitstallingWeb.Endpoint,
     ]
   ]
 
+# Start the Repo on first query and stop it when idle (Uitstalling.Repo.Gate)
+# so the database can scale to zero.
+config :uitstalling, repo_on_demand: true
+
 # Configure Swoosh API Client
 config :swoosh, api_client: Swoosh.ApiClient.Req
 

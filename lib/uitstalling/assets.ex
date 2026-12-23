@@ -128,9 +128,47 @@ defmodule Uitstalling.Assets do
     {:ok, asset}
   end
 
-  @doc "The asset with the given id, or nil."
-  def get(id) when is_binary(id), do: Repo.get(Asset, id)
+  @doc """
+  The asset with the given id, or nil. Ready assets never change, so they're
+  remembered for the life of the VM: `/a/:id` is fetched by anonymous
+  viewers, who may not wake a sleeping database (`Uitstalling.Repo.Gate`).
+  """
+  def get(id) when is_binary(id) do
+    case :ets.lookup(__MODULE__, id) do
+      [{_id, asset}] -> asset
+      [] -> Asset |> Repo.get(id) |> remember()
+    end
+  end
+
   def get(_id), do: nil
+
+  @doc """
+  Remember every asset a deck's raw JSON references, in one query — called
+  when a deck is opened, while the database is awake anyway.
+  """
+  def warm(raw) do
+    case Enum.reject(referenced_ids(raw), &:ets.member(__MODULE__, &1)) do
+      [] -> :ok
+      ids -> Repo.all(from(a in Asset, where: a.id in ^ids)) |> Enum.each(&remember/1)
+    end
+  end
+
+  defp referenced_ids(%{} = map) do
+    Enum.flat_map(map, fn
+      {"asset_id", id} when is_binary(id) -> [id]
+      {_key, value} -> referenced_ids(value)
+    end)
+  end
+
+  defp referenced_ids(list) when is_list(list), do: Enum.flat_map(list, &referenced_ids/1)
+  defp referenced_ids(_scalar), do: []
+
+  defp remember(%Asset{status: "ready"} = asset) do
+    :ets.insert(__MODULE__, {asset.id, asset})
+    asset
+  end
+
+  defp remember(other), do: other
 
   @doc "Whether an asset exists and is servable."
   def ready?(id) do
